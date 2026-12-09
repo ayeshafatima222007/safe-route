@@ -1,0 +1,168 @@
+{
+  "nodes": [
+    {
+      "id": "A",
+      "name": "Fire Station",
+      "x": 80,
+      "y": 250
+    },
+    {
+      "id": "B",
+      "name": "North Gate",
+      "x": 260,
+      "y": 100
+    },
+    {
+      "id": "C",
+      "name": "City Market",
+      "x": 460,
+      "y": 100
+    },
+    {
+      "id": "D",
+      "name": "Bus Terminal",
+      "x": 260,
+      "y": 250
+    },
+    {
+      "id": "E",
+      "name": "Central Square",
+      "x": 460,
+      "y": 250
+    },
+    {
+      "id": "F",
+      "name": "City Hospital",
+      "x": 680,
+      "y": 250
+    },
+    {
+      "id": "G",
+      "name": "University",
+      "x": 260,
+      "y": 400
+    },
+    {
+      "id": "H",
+      "name": "Stadium",
+      "x": 460,
+      "y": 400
+    },
+    {
+      "id": "I",
+      "name": "Police HQ",
+      "x": 620,
+      "y": 90
+    },
+    {
+      "id": "J",
+      "name": "Old Bridge",
+      "x": 620,
+      "y": 420
+    }
+  ],
+  "roads": [
+    {
+      "id": "R1",
+      "from": "A",
+      "to": "B",
+      "distance": 2.0
+    },
+    {
+      "id": "R2",
+      "from": "B",
+      "to": "C",
+      "distance": 2.0
+    },
+    {
+      "id": "R3",
+      "from": "C",
+      "to": "F",
+      "distance": 2.0
+    },
+    {
+      "id": "R4",
+      "from": "A",
+      "to": "D",
+      "distance": 2.5
+    },
+    {
+      "id": "R5",
+      "from": "D",
+      "to": "E",
+      "distance": 2.0
+    },
+    {
+      "id": "R6",
+      "from": "E",
+      "to": "F",
+      "distance": 2.0
+    },
+    {
+      "id": "R7",
+      "from": "A",
+      "to": "G",
+      "distance": 3.0
+    },
+    {
+      "id": "R8",
+      "from": "G",
+      "to": "H",
+      "distance": 2.5
+    },
+    {
+      "id": "R9",
+      "from": "H",
+      "to": "F",
+      "distance": 2.0
+    },
+    {
+      "id": "R10",
+      "from": "B",
+      "to": "E",
+      "distance": 3.0
+    },
+    {
+      "id": "R11",
+      "from": "C",
+      "to": "E",
+      "distance": 1.8
+    },
+    {
+      "id": "R12",
+      "from": "D",
+      "to": "G",
+      "distance": 1.5
+    },
+    {
+      "id": "R13",
+      "from": "H",
+      "to": "E",
+      "distance": 2.4
+    },
+    {
+      "id": "R14",
+      "from": "C",
+      "to": "I",
+      "distance": 1.5
+    },
+    {
+      "id": "R15",
+      "from": "I",
+      "to": "F",
+      "distance": 2.5
+    },
+    {
+      "id": "R16",
+      "from": "H",
+      "to": "J",
+      "distance": 1.5
+    },
+    {
+      "id": "R17",
+      "from": "J",
+      "to": "F",
+      "distance": 2.0
+    }
+  ]
+}

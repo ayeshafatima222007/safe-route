@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeRoute</title>
+<style>
+  :root {
+    --ink: #1f2937;
+    --ink-2: #6b7280;
+    --ink-3: #9ca3af;
+    --bg: #f3f5f9;
+    --card: #ffffff;
+    --line: #e5e7eb;
+    --road: #cbd5e1;
+    --route: #2563eb;
+    --route-soft: #dbeafe;
+    --alt: #7c3aed;
+    --slow: #f59e0b;
+    --closed: #dc2626;
+    --green: #16a34a;
+    --green-dark: #15803d;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+    font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+
+  /* Header */
+  header { background: linear-gradient(120deg, #0f172a, #1e3a8a); color: #fff; }
+  header .wrap { display: flex; align-items: center; gap: 14px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
+  .logo { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,.12); display: grid; place-items: center; }
+  .brand { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .tagline { color: #c7d2fe; font-size: 13px; }
+  header nav { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #bbf7d0; }
+  .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
+  header a { color: #fff; font-weight: 500; text-decoration: none; font-size: 13px;
+             padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); }
+  header a:hover { background: rgba(255,255,255,.1); }
+
+  main.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; padding-top: 20px; padding-bottom: 40px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  h2 { font-size: 15px; font-weight: 650; margin: 0; }
+
+  /* Map card */
+  .map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .status { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--route-soft); color: var(--route); }
+  .status.bad { background: #fee2e2; color: var(--closed); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: #fafbfc; }
+  .map-box { padding: 8px 16px; background:
+      radial-gradient(circle, #e5e7eb 1px, transparent 1px) 0 0 / 22px 22px; }
+  svg#map { width: 100%; height: auto; display: block; }
+  .road { stroke: var(--road); stroke-width: 5; stroke-linecap: round; cursor: pointer; transition: stroke .15s, stroke-width .15s; }
+  .road:hover { stroke: var(--ink-3); }
+  .road.slow { stroke: var(--slow); }
+  .road.closed { stroke: var(--closed); stroke-width: 5; stroke-dasharray: 9 6; }
+  .hide-closed .road.closed { stroke: var(--road); stroke-dasharray: none; }
+  .road.alt { stroke: var(--alt); stroke-width: 4; stroke-dasharray: 10 6; }
+  .road.route { stroke: var(--route); stroke-width: 8; stroke-dasharray: none; filter: drop-shadow(0 2px 4px rgba(37,99,235,.35)); }
+  .road.picked { stroke-width: 10; }
+  .rlabel { font-size: 11px; font-weight: 500; fill: var(--ink-2); pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+  .rlabel.flag { font-weight: 700; fill: var(--slow); }
+  .rlabel.flag.shut { fill: var(--closed); }
+  .hide-dist .rlabel.dist { display: none; }
+  .node circle { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
+  .node.on circle { fill: var(--route); stroke: var(--route); }
+  .node.end circle { fill: var(--green); stroke: var(--green); }
+  .node .id { font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none; }
+  .node.on .id, .node.end .id { fill: #fff; }
+  .node .name { font-size: 12px; font-weight: 500; text-anchor: middle; fill: var(--ink-2); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+
+  /* Toggle switches */
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; user-select: none; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch .track { width: 34px; height: 20px; border-radius: 999px; background: #d1d5db; position: relative; transition: background .15s; flex: none; }
+  .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+  .switch input:checked + .track { background: var(--route); }
+  .switch input:checked + .track::after { transform: translateX(14px); }
+  .switch input:focus-visible + .track { box-shadow: 0 0 0 3px var(--route-soft); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; padding: 6px; margin: 14px 14px 0; background: var(--bg); border-radius: 10px; }
+  .tab { flex: 1; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); background: none; border: 0; border-radius: 7px; padding: 8px 6px; cursor: pointer; white-space: nowrap; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .tab .count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: var(--closed); color: #fff; font-size: 11px; line-height: 18px; }
+  .tab .count:empty { display: none; }
+  .pane { padding: 18px 20px 20px; display: none; }
+  .pane.active { display: block; }
+
+  /* Forms */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+  .field { margin-bottom: 14px; }
+  select, input[type=text] {
+    width: 100%; height: 42px; padding: 0 12px; font: inherit; color: var(--ink);
+    background: #fff; border: 1px solid #d1d5db; border-radius: 9px; appearance: none;
+  }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 30px; }
+  select:focus, input:focus { outline: none; border-color: var(--route); box-shadow: 0 0 0 3px var(--route-soft); }
+  button.primary {
+    width: 100%; height: 44px; font: inherit; font-weight: 650; color: #fff;
+    background: var(--green); border: 0; border-radius: 9px; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(22,163,74,.3); transition: background .15s, transform .05s;
+  }
+  button.primary:hover { background: var(--green-dark); }
+  button.primary:active { transform: translateY(1px); }
+  button.primary:disabled { opacity: .6; cursor: wait; }
+  .hint { font-size: 12px; color: var(--ink-3); margin: 10px 0 0; }
+
+  /* Route result */
+  .path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 4px; }
+  .chip { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; background: var(--route); color: #fff; font-weight: 700; }
+  .chip.end { background: var(--green); }
+  .arrow { color: var(--ink-3); }
+  .path-names { color: var(--ink-2); margin-bottom: 16px; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .stat small { display: block; font-size: 12px; color: var(--ink-2); }
+  .stat b { font-size: 17px; }
+  .note { margin: 14px 0 0; font-size: 13px; color: var(--ink-2); padding: 10px 12px; border-left: 3px solid var(--alt); background: #f5f3ff; border-radius: 0 8px 8px 0; }
+  .note strong { color: var(--alt); }
+  .error { border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; border-radius: 10px; padding: 12px; margin-top: 16px; font-weight: 500; }
+  .form-error { font-size: 13px; margin-top: 10px; font-weight: 500; color: #b91c1c; }
+  .form-error:empty { display: none; }
+  .form-ok { font-size: 13px; margin-top: 10px; font-weight: 500; color: var(--green-dark); }
+  .form-ok:empty { display: none; }
+
+  /* Incident list */
+  .incidents { display: grid; gap: 8px; }
+  .inc { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+         border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+           padding: 3px 8px; border-radius: 6px; white-space: nowrap; background: #fef3c7; color: #92400e; }
+  .badge.closure { background: #fee2e2; color: #b91c1c; }
+  .badge.accident { background: #ffedd5; color: #c2410c; }
+  .badge.congestion { background: #e0f2fe; color: #0369a1; }
+  .inc-text { min-width: 0; }
+  .inc-text b { display: block; }
+  .inc-text span { display: block; color: var(--ink-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.link { font: inherit; font-size: 12px; font-weight: 600; color: var(--green-dark); background: #f0fdf4;
+                border: 1px solid #bbf7d0; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button.link:hover { background: #dcfce7; }
+  .empty { color: var(--ink-2); margin: 0; text-align: center; padding: 18px 0; }
+
+  /* Legend */
+  .legend { display: grid; gap: 12px; }
+  .legend div { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .legend svg { width: 44px; height: 14px; flex: none; }
+  .legend small { color: var(--ink-2); display: block; font-size: 12px; }
+
+  @media (max-width: 960px) { main.wrap { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) {
+    .wrap { padding: 0 12px; }
+    .grid2 { grid-template-columns: 1fr; gap: 0; }
+    .tagline { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+    <div>
+      <div class="brand">SafeRoute</div>
+      <div class="tagline">Emergency routing that avoids reported incidents</div>
+    </div>
+    <nav><span class="live">Live</span><a href="/docs" target="_blank" rel="noopener">API docs</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel" id="mapCard">
+    <div class="map-head">
+      <h2>City map</h2>
+      <span class="status" id="mapStatus">Loading map</span>
+    </div>
+    <div class="toolbar">
+      <label class="switch"><input type="checkbox" id="alternatives"><span class="track"></span>Second-best route</label>
+      <label class="switch"><input type="checkbox" id="showDist" checked><span class="track"></span>Distances</label>
+      <label class="switch"><input type="checkbox" id="showClosed" checked><span class="track"></span>Highlight closed roads</label>
+    </div>
+    <div class="map-box">
+      <svg id="map" viewBox="30 50 720 420" role="img" aria-label="Road network map"></svg>
+    </div>
+  </section>
+
+  <section class="panel side">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="route" role="tab">Route</button>
+      <button class="tab" data-tab="report" role="tab">Report</button>
+      <button class="tab" data-tab="incidents" role="tab">Incidents<span class="count" id="incCount"></span></button>
+      <button class="tab" data-tab="legend" role="tab">Legend</button>
+    </div>
+
+    <div class="pane active" id="pane-route">
+      <div class="grid2">
+        <div class="field"><label class="lbl" for="origin">From</label><select id="origin"></select></div>
+        <div class="field"><label class="lbl" for="destination">To</label><select id="destination"></select></div>
+      </div>
+      <div id="result"></div>
+    </div>
+
+    <div class="pane" id="pane-report">
+      <div class="grid2">
+        <div class="field"><label class="lbl" for="road">Road</label><select id="road"></select></div>
+        <div class="field"><label class="lbl" for="type">Type</label>
+          <select id="type">
+            <option value="accident">Accident</option>
+            <option value="obstruction">Obstruction</option>
+            <option value="congestion">Congestion</option>
+            <option value="closure">Closure</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="lbl" for="description">Details (optional)</label>
+        <input type="text" id="description" maxlength="200" placeholder="Two cars collided">
+      </div>
+      <button class="primary" id="report">Report incident</button>
+      <div id="reportError" class="form-error" role="alert"></div>
+      <div id="reportOk" class="form-ok" role="status"></div>
+      <p class="hint">Tip: click any road on the map to pick it here.</p>
+    </div>
+
+    <div class="pane" id="pane-incidents">
+      <div id="incidents" class="incidents"><p class="empty">No incidents. All roads are clear.</p></div>
+    </div>
+
+    <div class="pane" id="pane-legend">
+      <div class="legend">
+        <div><svg viewBox="0 0 44 14"><line x1="4" y1="7" x2="40" y2="7" stroke="#2563eb" stroke-width="8" stroke-linecap="round"/></svg><span>Best route<small>Lowest-cost path right now</small></span></div>
+        <div><svg viewBox="0 0 44 14"><line x1="4" y1="7" x2="40" y2="7" stroke="#7c3aed" stroke-width="4" stroke-dasharray="10 6"/></svg><span>Second-best route<small>Shown when the toggle is on</small></span></div>
+        <div><svg viewBox="0 0 44 14"><line x1="4" y1="7" x2="40" y2="7" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/></svg><span>Incident on road<small>Accident, obstruction or congestion adds cost</small></span></div>
+        <div><svg viewBox="0 0 44 14"><line x1="4" y1="7" x2="40" y2="7" stroke="#dc2626" stroke-width="5" stroke-dasharray="9 6"/></svg><span>Closed road<small>Blocked, never routed through</small></span></div>
+        <div><svg viewBox="0 0 44 14"><line x1="4" y1="7" x2="40" y2="7" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></svg><span>Clear road</span></div>
+        <div><svg viewBox="0 0 44 14"><circle cx="13" cy="7" r="6" fill="#2563eb"/><circle cx="31" cy="7" r="6" fill="#16a34a"/></svg><span>Stops on route<small>Green marks start and destination</small></span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// SafeRoute page: reads the map from /graph, routes from /route, and manages /incidents.
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const PENALTY_TEXT = { accident: "+100% cost", obstruction: "+50% cost", congestion: "+30% cost", closure: "road blocked" };
+let graph = null;
+let lastRoute = null;
+
+// FastAPI returns detail as a string, or as a list of validation errors.
+function errorText(detail) {
+  if (!detail) return "Something went wrong";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) return detail.map((d) => {
+    const field = (d.loc || []).filter((p) => p !== "body").join(".");
+    return (field ? field + ": " : "") + (d.msg || JSON.stringify(d));
+  }).join("; ");
+  return detail.msg || JSON.stringify(detail);
+}
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  let body = null;
+  try { body = await res.json(); } catch (_) {}
+  if (!res.ok) throw new Error(errorText(body && body.detail));
+  return body;
+}
+
+function svgEl(tag, attrs, parent) {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+}
+
+const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function applyToggles() {
+  const card = $("mapCard");
+  card.classList.toggle("hide-dist", !$("showDist").checked);
+  card.classList.toggle("hide-closed", !$("showClosed").checked);
+}
+
+// Draw the road network: roads first, then intersections on top.
+function drawMap(route) {
+  lastRoute = route;
+  const svg = $("map");
+  svg.innerHTML = "";
+  const nodes = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
+  const onRoute = new Set(route ? route.roads : []);
+  const onAlt = new Set(route && route.alternative ? route.alternative.roads : []);
+  const onPath = new Set(route ? route.path : []);
+  const ends = route && route.path.length ? [route.path[0], route.path[route.path.length - 1]] : [];
+
+  for (const road of graph.roads) {
+    const a = nodes[road.from], b = nodes[road.to];
+    const types = road.active_incidents.map((i) => i.type);
+    const closed = types.includes("closure");
+    let cls = "road";
+    if (closed) cls += " closed"; else if (types.length) cls += " slow";
+    if (onAlt.has(road.id)) cls += " alt";
+    if (onRoute.has(road.id)) cls += " route";
+    if ($("road").value === road.id) cls += " picked";
+
+    const line = svgEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls }, svg);
+    svgEl("title", {}, line).textContent = `${road.id}: ${a.name} to ${b.name}, ${road.distance} km. Click to report an incident here.`;
+    line.addEventListener("click", () => {
+      $("road").value = road.id; drawMap(lastRoute); showTab("report"); $("type").focus();
+    });
+
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const label = svgEl("text", { x: mx + 6, y: my - 8,
+      class: "rlabel" + (types.length ? " flag" + (closed ? " shut" : "") : " dist") }, svg);
+    label.textContent = types.length ? `${road.id} ${closed ? "closed" : types.join(", ")}` : `${road.distance} km`;
+  }
+
+  for (const n of graph.nodes) {
+    const cls = ends.includes(n.id) ? " end" : onPath.has(n.id) ? " on" : "";
+    const g = svgEl("g", { class: "node" + cls }, svg);
+    svgEl("circle", { cx: n.x, cy: n.y, r: 16 }, g);
+    svgEl("text", { x: n.x, y: n.y, class: "id" }, g).textContent = n.id;
+    svgEl("text", { x: n.x, y: n.y + 33, class: "name" }, g).textContent = n.name;
+  }
+  applyToggles();
+}
+
+function setStatus(text, bad) {
+  $("mapStatus").textContent = text;
+  $("mapStatus").classList.toggle("bad", !!bad);
+}
+
+// Fetch the live map and best route, then update every part of the page.
+async function refresh() {
+  graph = await api("/graph");
+  const params = new URLSearchParams({
+    origin: $("origin").value, destination: $("destination").value, alternatives: $("alternatives").checked,
+  });
+  const out = $("result");
+  try {
+    const r = await api("/route?" + params);
+    drawMap(r);
+    const names = r.path.map((id) => graph.nodes.find((n) => n.id === id).name).join(", ");
+    const list = (ids) => ids.length ? ids.map((i) => "#" + i).join(", ") : "None";
+    const chips = r.path.map((id, k) =>
+      `<span class="chip${k === 0 || k === r.path.length - 1 ? " end" : ""}">${escape(id)}</span>`).join('<span class="arrow">→</span>');
+    let html = `
+      <div class="path">${chips}</div>
+      <div class="path-names">${escape(names)}</div>
+      <div class="stats">
+        <div class="stat"><small>Distance</small><b>${r.total_distance} km</b></div>
+        <div class="stat"><small>Route cost</small><b>${r.total_cost}</b></div>
+        <div class="stat"><small>Incidents on route</small><b>${list(r.incidents_on_route)}</b></div>
+        <div class="stat"><small>Incidents avoided</small><b>${list(r.incidents_avoided)}</b></div>
+      </div>`;
+    if (r.alternative) {
+      html += `<p class="note"><strong>Second-best:</strong> ${escape(r.alternative.path.join(" → "))}, ${r.alternative.total_distance} km, cost ${r.alternative.total_cost}</p>`;
+    } else if ($("alternatives").checked) {
+      html += `<p class="note">No different second route is available.</p>`;
+    }
+    out.innerHTML = html;
+    setStatus(r.roads.length ? `${r.roads.length} roads on route · ${r.total_distance} km` : "Already at destination");
+  } catch (e) {
+    drawMap(null);
+    out.innerHTML = `<div class="error">${escape(e.message)}</div>`;
+    setStatus("No route available", true);
+  }
+  await loadIncidents();
+}
+
+async function loadIncidents() {
+  const items = await api("/incidents?status=active");
+  $("incCount").textContent = items.length || "";
+  const box = $("incidents");
+  if (!items.length) { box.innerHTML = '<p class="empty">No incidents. All roads are clear.</p>'; return; }
+  box.innerHTML = "";
+  for (const i of items) {
+    const road = graph.roads.find((r) => r.id === i.road_id);
+    const row = document.createElement("div");
+    row.className = "inc";
+    row.innerHTML = `
+      <span class="badge ${escape(i.type)}">${escape(i.type)}</span>
+      <div class="inc-text"><b>#${i.id} on ${escape(i.road_id)}${road ? ` (${road.from}–${road.to})` : ""}</b>
+        <span>${escape(i.description || PENALTY_TEXT[i.type] || "")}</span></div>`;
+    const btn = document.createElement("button");
+    btn.className = "link";
+    btn.textContent = "Resolve";
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await api(`/incidents/${i.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "resolved" }) });
+      } catch (e) { alert(e.message); }
+      refresh();
+    };
+    row.appendChild(btn);
+    box.appendChild(row);
+  }
+}
+
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + name));
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showTab(t.dataset.tab)));
+
+$("report").onclick = async () => {
+  $("reportError").textContent = ""; $("reportOk").textContent = "";
+  const btn = $("report");
+  btn.disabled = true;
+  try {
+    const inc = await api("/incidents", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ road_id: $("road").value, type: $("type").value, description: $("description").value }) });
+    $("description").value = "";
+    $("reportOk").textContent = `Reported #${inc && inc.id != null ? inc.id : ""} on ${$("road").value}. Route updated.`;
+    await refresh();
+  } catch (e) { $("reportError").textContent = e.message; }
+  btn.disabled = false;
+};
+
+// First load: fill the dropdowns, start with the demo route A to F.
+(async () => {
+  graph = await api("/graph");
+  for (const n of graph.nodes) {
+    $("origin").add(new Option(`${n.id}  ${n.name}`, n.id));
+    $("destination").add(new Option(`${n.id}  ${n.name}`, n.id));
+  }
+  for (const r of graph.roads) $("road").add(new Option(`${r.id}  ${r.from}–${r.to}, ${r.distance} km`, r.id));
+  $("origin").value = "A"; $("destination").value = "F"; $("road").value = "R2";
+  for (const id of ["origin", "destination", "alternatives"]) $(id).onchange = refresh;
+  $("road").onchange = () => drawMap(lastRoute);
+  $("showDist").onchange = applyToggles;
+  $("showClosed").onchange = applyToggles;
+  refresh();
+})();
+</script>
+</body>
+</html>
